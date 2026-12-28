@@ -312,6 +312,8 @@
           phone: document.getElementById("customerPhone").value.trim(),
           fileName: file.name,
           fileUrl: cloud.secure_url,
+          cloudinaryPublicId: cloud.public_id || "",
+          cloudinaryResourceType: cloud.resource_type || resourceType,
           totalPages: totalPages,
           pages: pageCount,
           pageRange: selection.label,
