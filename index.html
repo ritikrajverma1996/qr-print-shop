@@ -8,8 +8,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
-<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-lg rounded-2xl shadow-lg p-6">
+<body class="bg-slate-100 py-6 px-4">
+  <div class="bg-white w-full max-w-lg mx-auto rounded-2xl shadow-lg p-6">
     <div class="flex items-center justify-between border-b pb-4 mb-5">
       <div>
         <h1 class="text-2xl font-bold text-orange-600">🖨️ QR Print Shop</h1>
@@ -62,8 +62,136 @@
         </div>
       </div>
 
-      <!-- Amount + UPI Section -->
       <div class="bg-orange-50 border border-orange-200 rounded-xl p-4 space-y-3">
         <div class="flex items-center justify-between">
           <span class="text-sm font-medium text-slate-700">Estimated Amount:</span>
           <span id="amountText" class="text-xl font-bold text-orange-700">₹2</span>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a id="upiPayLink" href="#"
+             class="flex-1 text-center bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-2 px-3 rounded-lg">
+            💳 Pay via UPI App
+          </a>
+          <button type="button" id="copyUpiBtn"
+                  class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium py-2 px-3 rounded-lg">
+            Copy UPI ID
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600">UPI UTR / Transaction ID (Optional)</label>
+          <input id="utrInput" type="text" placeholder="Payment ke baad UTR daalein ya counter par pay karein"
+                 class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" />
+        </div>
+      </div>
+
+      <button id="submitBtn" type="submit"
+              class="w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3 rounded-xl transition">
+        Upload &amp; Send Print Order
+      </button>
+    </form>
+
+    <div id="statusMsg" class="mt-4 text-center text-sm font-medium hidden"></div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCNKdBtmDhsGMwrXzfDCWaWRT8IvntnAQs",
+      authDomain: "qr-print-shop-6072a.firebaseapp.com",
+      projectId: "qr-print-shop-6072a",
+      storageBucket: "qr-print-shop-6072a.firebasestorage.app",
+      messagingSenderId: "927829975749",
+      appId: "1:927829975749:web:6e618ef96224886938c6ac",
+      measurementId: "G-BTB6F83E7P"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const CLOUDINARY_CLOUD_NAME = "YOUR_CLOUD_NAME";
+    const CLOUDINARY_UPLOAD_PRESET = "YOUR_UNSIGNED_PRESET";
+    const SHOP_UPI_ID = "yourshop@upi";
+    const SHOP_NAME = "QR Print Shop";
+
+    const copiesEl = document.getElementById("copies");
+    const colorEl = document.getElementById("colorMode");
+    const amountText = document.getElementById("amountText");
+    const upiPayLink = document.getElementById("upiPayLink");
+
+    function calcAmount() {
+      const copies = Math.max(1, Number(copiesEl.value) || 1);
+      const rate = colorEl.value === "Color" ? 10 : 2;
+      const total = copies * rate;
+      amountText.textContent = `₹${total}`;
+      upiPayLink.href = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${total}&cu=INR`;
+      return total;
+    }
+
+    copiesEl.addEventListener("input", calcAmount);
+    colorEl.addEventListener("change", calcAmount);
+    calcAmount();
+
+    document.getElementById("copyUpiBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(SHOP_UPI_ID);
+      alert("UPI ID copied: " + SHOP_UPI_ID);
+    });
+
+    const form = document.getElementById("orderForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const statusMsg = document.getElementById("statusMsg");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = document.getElementById("fileInput").files[0];
+      if (!file) return;
+
+      const amount = calcAmount();
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Uploading...";
+      statusMsg.className = "mt-4 text-center text-sm font-medium text-blue-600";
+      statusMsg.textContent = "File upload ho rahi hai, please wait...";
+      statusMsg.classList.remove("hidden");
+
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+        fd.append("folder", "qr_print_orders");
+
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`, {
+          method: "POST",
+          body: fd
+        });
+        const cloud = await res.json();
+        if (!cloud.secure_url) throw new Error("Cloudinary upload failed");
+
+        await db.collection("printOrders").add({
+          name: document.getElementById("customerName").value.trim(),
+          phone: document.getElementById("customerPhone").value.trim(),
+          fileName: file.name,
+          fileUrl: cloud.secure_url,
+          copies: Number(copiesEl.value),
+          color: colorEl.value,
+          sides: document.getElementById("sides").value,
+          amount: amount,
+          utr: document.getElementById("utrInput").value.trim(),
+          paymentStatus: "unpaid",
+          status: "new",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        statusMsg.className = "mt-4 text-center text-sm font-medium text-emerald-700";
+        statusMsg.textContent = `✅ Order bhej diya gaya (₹${amount}). Counter par apna naam batayein.`;
+        form.reset();
+        calcAmount();
+      } catch (err) {
+        statusMsg.className = "mt-4 text-center text-sm font-medium text-red-600";
+        statusMsg.textContent = "❌ Error: " + err.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Upload & Send Print Order";
+      }
+    });
+  </script>
+</body>
+</html>
