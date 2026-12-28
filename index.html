@@ -53,8 +53,8 @@
         <div>
           <label class="block text-sm font-medium text-slate-700">Color</label>
           <select id="colorMode" class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm">
-            <option value="BW">B&amp;W (₹2/page)</option>
-            <option value="Color">Color (₹10/page)</option>
+            <option value="BW">B&amp;W (₹2 / ₹1.5)</option>
+            <option value="Color">Color (₹10 / ₹15)</option>
           </select>
         </div>
         <div>
@@ -127,23 +127,37 @@
     const pageInfo = document.getElementById("pageInfo");
     const copiesEl = document.getElementById("copies");
     const colorEl = document.getElementById("colorMode");
+    const sidesEl = document.getElementById("sides");
     const amountText = document.getElementById("amountText");
     const calcBreakdown = document.getElementById("calcBreakdown");
     const upiPayLink = document.getElementById("upiPayLink");
 
     let detectedPages = 1;
 
+    function getRate(color, sides) {
+      const isDouble = sides === "Double";
+      if (color === "Color") return isDouble ? 15 : 10;
+      return isDouble ? 1.5 : 2;
+    }
+
+    function formatMoney(num) {
+      const rounded = Math.round(num * 100) / 100;
+      return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/\.?0+$/, "");
+    }
+
     function calcAmount() {
       const copies = Math.max(1, Number(copiesEl.value) || 1);
-      const rate = colorEl.value === "Color" ? 10 : 2;
-      const total = detectedPages * copies * rate;
-      amountText.textContent = `₹${total}`;
-      calcBreakdown.textContent = `${detectedPages} page${detectedPages > 1 ? 's' : ''} × ${copies} cop${copies > 1 ? 'ies' : 'y'} × ₹${rate}`;
-      upiPayLink.href = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${total}&cu=INR`;
+      const rate = getRate(colorEl.value, sidesEl.value);
+      const total = Math.round(detectedPages * copies * rate * 100) / 100;
+      const totalDisplay = formatMoney(total);
+      const rateDisplay = formatMoney(rate);
+
+      amountText.textContent = `₹${totalDisplay}`;
+      calcBreakdown.textContent = `${detectedPages} page${detectedPages > 1 ? 's' : ''} × ${copies} cop${copies > 1 ? 'ies' : 'y'} × ₹${rateDisplay}`;
+      upiPayLink.href = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${totalDisplay}&cu=INR`;
       return total;
     }
 
-    // Auto-detect PDF pages on file select
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files[0];
       if (!file) {
@@ -180,6 +194,7 @@
 
     copiesEl.addEventListener("input", calcAmount);
     colorEl.addEventListener("change", calcAmount);
+    sidesEl.addEventListener("change", calcAmount);
     calcAmount();
 
     document.getElementById("copyUpiBtn").addEventListener("click", async () => {
@@ -223,7 +238,7 @@
           pages: detectedPages,
           copies: Number(copiesEl.value),
           color: colorEl.value,
-          sides: document.getElementById("sides").value,
+          sides: sidesEl.value,
           amount: amount,
           utr: document.getElementById("utrInput").value.trim(),
           paymentStatus: "unpaid",
@@ -232,7 +247,7 @@
         });
 
         statusMsg.className = "mt-4 text-center text-sm font-medium text-emerald-700";
-        statusMsg.textContent = `✅ Order bhej diya gaya (${detectedPages} pages, ₹${amount}). Counter par apna naam batayein.`;
+        statusMsg.textContent = `✅ Order bhej diya gaya (${detectedPages} pages, ₹${formatMoney(amount)}). Counter par apna naam batayein.`;
         form.reset();
         detectedPages = 1;
         pageInfo.classList.add("hidden");
