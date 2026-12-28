@@ -3,402 +3,345 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shop Dashboard — QR Print Shop</title>
+  <title>QR Print Shop — Upload File</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
-<body class="bg-[#f8fafc] text-slate-800 min-h-screen flex">
-
-  <!-- Left Sidebar -->
-  <aside class="w-64 bg-white border-r border-slate-200 hidden md:flex flex-col justify-between p-4 sticky top-0 h-screen">
-    <div>
-      <!-- Brand -->
-      <div class="flex items-center gap-2.5 px-2 mb-8">
-        <div class="w-9 h-9 rounded-xl bg-orange-500 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-          🖨️
-        </div>
-        <div class="leading-tight">
-          <div class="font-extrabold text-lg tracking-tight text-slate-900">
-            Scan<span class="text-orange-500">Se</span>Print
-          </div>
-          <div class="text-[11px] text-slate-400 font-medium">Shop Panel</div>
-        </div>
-      </div>
-
-      <!-- Nav Items -->
-      <nav class="space-y-1.5">
-        <button onclick="setFilter('all')" id="nav-dashboard"
-                class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-orange-50 text-orange-600 font-semibold text-sm transition">
-          <span>📊</span> Dashboard
-        </button>
-        <button onclick="setFilter('new')" id="nav-orders"
-                class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 font-medium text-sm transition">
-          <span class="flex items-center gap-3"><span>🧾</span> Print Orders</span>
-          <span id="sidebarNewBadge" class="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
-        </button>
-        <button onclick="setFilter('done')" id="nav-done"
-                class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 font-medium text-sm transition">
-          <span>✅</span> Completed
-        </button>
-        <a href="qr.html"
-           class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 font-medium text-sm transition">
-          <span>📱</span> Shop QR Code
-        </a>
-        <a href="index.html" target="_blank"
-           class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 font-medium text-sm transition">
-          <span>↗️</span> Customer Upload Page
-        </a>
-      </nav>
-    </div>
-
-    <!-- Bottom Shop Card -->
-    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-full bg-orange-500 text-white font-bold text-xs flex items-center justify-center">
-          QR
-        </div>
-        <div class="text-xs">
-          <p class="font-bold text-slate-800">QR Print Shop</p>
-          <p class="text-emerald-600 font-semibold flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> Live &amp; Ready
-          </p>
-        </div>
-      </div>
-      <p class="text-[11px] text-slate-400 mt-2">UPI: 8840439200@upi</p>
-    </div>
-  </aside>
-
-  <!-- Main Content -->
-  <div class="flex-1 flex flex-col min-w-0">
-    <!-- Top Header -->
-    <header class="bg-white border-b border-slate-200 px-5 md:px-8 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-10">
+<body class="bg-slate-100 py-6 px-4">
+  <div class="bg-white w-full max-w-lg mx-auto rounded-2xl shadow-lg p-6">
+    <div class="flex items-center justify-between border-b pb-4 mb-5">
       <div>
-        <h1 class="text-lg font-bold text-slate-900">Dashboard</h1>
-        <p id="currentDate" class="text-xs text-slate-500"></p>
+        <h1 class="text-2xl font-bold text-orange-600">🖨️ QR Print Shop</h1>
+        <p class="text-xs text-slate-500">Scan • Upload • Pay • One-Click Print</p>
       </div>
+      <a href="dashboard.html" class="text-xs font-semibold text-slate-600 hover:text-orange-600 underline">
+        Shop Login
+      </a>
+    </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
-        <!-- Sound Pills -->
-        <button id="soundToggle"
-                class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-          🔊 New order <span id="soundState" class="font-bold">On</span>
-        </button>
-
-        <a href="qr.html"
-           class="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold">
-          View my QR
-        </a>
-        <div class="w-8 h-8 rounded-full bg-orange-500 text-white text-xs font-bold flex items-center justify-center">
-          B
-        </div>
-      </div>
-    </header>
-
-    <main class="p-5 md:p-8 max-w-6xl w-full mx-auto space-y-6">
-      <!-- Greeting Row -->
-      <div class="flex flex-wrap items-end justify-between gap-4">
+    <form id="orderForm" class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <h2 id="greetingText" class="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Good evening!
-          </h2>
-          <p class="text-sm text-slate-500 mt-1">Manage live print orders and track your daily earnings.</p>
+          <label class="block text-sm font-medium text-slate-700">Customer Name *</label>
+          <input id="customerName" type="text" required placeholder="e.g. Amit Verma"
+                 class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm" />
         </div>
-        <div class="flex gap-2.5">
-          <a href="qr.html"
-             class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold shadow-sm">
-            Download QR Poster
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Mobile (Optional)</label>
+          <input id="customerPhone" type="tel" placeholder="e.g. 9876543210"
+                 class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Select File (PDF, JPG, PNG) *</label>
+        <input id="fileInput" type="file" accept=".pdf,image/*" required
+               class="mt-1 w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100" />
+        <p id="pageInfo" class="text-xs font-medium text-blue-600 mt-1 hidden"></p>
+      </div>
+
+      <div id="pageRangeBox" class="hidden">
+        <label class="block text-sm font-medium text-slate-700">Pages to Print (e.g. 1-2 or 1,3)</label>
+        <input id="pageRangeInput" type="text" placeholder="All pages"
+               class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm" />
+        <p id="pageRangeHint" class="text-xs text-slate-500 mt-1">Selected: 1 page</p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Copies</label>
+          <input id="copies" type="number" min="1" max="500" value="1" required
+                 class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Color</label>
+          <select id="colorMode" class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm">
+            <option value="BW">B&amp;W (₹2 / ₹1.5)</option>
+            <option value="Color">Color (₹10 / ₹7.5)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Sides</label>
+          <select id="sides" class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm">
+            <option value="Single">Single Side</option>
+            <option value="Double">Double Side</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-orange-50 border border-orange-200 rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-sm font-medium text-slate-700">Estimated Amount:</span>
+            <p id="calcBreakdown" class="text-xs text-slate-500">1 page × 1 copy × ₹2</p>
+          </div>
+          <span id="amountText" class="text-xl font-bold text-orange-700">₹2</span>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a id="upiPayLink" href="#"
+             class="flex-1 text-center bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-2 px-3 rounded-lg">
+            💳 Pay via UPI App
           </a>
-          <button onclick="setFilter('new')"
-                  class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-sm">
-            View New Orders
+          <button type="button" id="copyUpiBtn"
+                  class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium py-2 px-3 rounded-lg">
+            Copy UPI ID
           </button>
         </div>
-      </div>
 
-      <!-- KPI Cards Row -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- New Orders -->
-        <div class="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-          <div class="flex items-center gap-2 text-slate-500 text-xs font-semibold">
-            <span class="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center">📄</span>
-            New Orders
-          </div>
-          <div class="mt-3">
-            <div id="kpiNew" class="text-3xl font-extrabold text-slate-900">0</div>
-            <p id="kpiNewSub" class="text-[11px] text-slate-400 mt-0.5">All caught up</p>
-          </div>
-        </div>
-
-        <!-- Completed -->
-        <div class="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-          <div class="flex items-center gap-2 text-slate-500 text-xs font-semibold">
-            <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">✅</span>
-            Completed
-          </div>
-          <div class="mt-3">
-            <div id="kpiDone" class="text-3xl font-extrabold text-slate-900">0</div>
-            <p class="text-[11px] text-slate-400 mt-0.5">Total printed</p>
-          </div>
-        </div>
-
-        <!-- Dark Navy Earnings Card -->
-        <div class="lg:col-span-8 bg-[#0f1c2e] text-white rounded-2xl p-5 shadow-md grid grid-cols-2 sm:grid-cols-4 gap-4 items-center">
-          <div>
-            <p class="text-xs text-slate-400 font-medium">Today's earnings</p>
-            <p id="earnToday" class="text-2xl font-extrabold mt-1">₹0.00</p>
-          </div>
-          <div class="sm:border-l sm:border-slate-700 sm:pl-4">
-            <p class="text-xs text-slate-400 font-medium">Yesterday</p>
-            <p id="earnYesterday" class="text-2xl font-extrabold mt-1">₹0.00</p>
-          </div>
-          <div class="sm:border-l sm:border-slate-700 sm:pl-4">
-            <p class="text-xs text-slate-400 font-medium">This month</p>
-            <p id="earnMonth" class="text-2xl font-extrabold mt-1">₹0.00</p>
-          </div>
-          <div class="sm:border-l sm:border-slate-700 sm:pl-4">
-            <p class="text-xs text-amber-400 font-medium">Pending payments ↗</p>
-            <p id="earnPending" class="text-2xl font-extrabold mt-1 text-amber-300">₹0.00</p>
-          </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600">UPI UTR / Transaction ID (Optional)</label>
+          <input id="utrInput" type="text" placeholder="Payment ke baad UTR daalein ya counter par pay karein"
+                 class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" />
         </div>
       </div>
 
-      <!-- Queue Section -->
-      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
-          <div>
-            <h3 class="text-base font-bold text-slate-900">Print order queue</h3>
-            <p id="queueSubtitle" class="text-xs text-slate-500 mt-0.5">0 new orders • 0 completed</p>
-          </div>
-          <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-            <button onclick="setFilter('new')" id="tab-new" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm">
-              New
-            </button>
-            <button onclick="setFilter('done')" id="tab-done" class="px-3 py-1.5 rounded-lg text-slate-600">
-              Done
-            </button>
-            <button onclick="setFilter('all')" id="tab-all" class="px-3 py-1.5 rounded-lg text-slate-600">
-              All
-            </button>
-          </div>
-        </div>
+      <button id="submitBtn" type="submit"
+              class="w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3 rounded-xl transition">
+        Upload &amp; Send Print Order
+      </button>
+    </form>
 
-        <div id="ordersList" class="space-y-3">
-          <p class="text-slate-400 text-sm text-center py-10">Loading live orders...</p>
-        </div>
-      </div>
-    </main>
+    <div id="statusMsg" class="mt-4 text-center text-sm font-medium hidden"></div>
   </div>
 
   <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
     const firebaseConfig = {
-      apiKey: "AIzaSyCNKdBtmDhsGMwrXzfDCWaWRT8IvntnAQs",
+      apiKey: "AIzaSyCNKd8tmDhsGMwrXZfDCWAwRT8IvmtnAQs",
       authDomain: "qr-print-shop-6072a.firebaseapp.com",
       projectId: "qr-print-shop-6072a",
       storageBucket: "qr-print-shop-6072a.firebasestorage.app",
       messagingSenderId: "927829975749",
-      appId: "1:927829975749:web:6e618ef96224886938c6ac",
+      appId: "1:927829975749:web:6e618ef96224086938c6ac",
       measurementId: "G-BTB6F83E7P"
     };
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
 
-    // Header date & greeting
-    const nowInit = new Date();
-    document.getElementById("currentDate").textContent = nowInit.toLocaleDateString("en-IN", {
-      weekday: "short", day: "numeric", month: "short", year: "numeric"
-    });
-    const hr = nowInit.getHours();
-    const greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-    document.getElementById("greetingText").textContent = `${greet}, Shop Owner!`;
+    const CLOUDINARY_CLOUD_NAME = "hvbew0g8";
+    const CLOUDINARY_UPLOAD_PRESET = "qr_print_shop";
+    const SHOP_UPI_ID = "8840439200@upi";
+    const SHOP_NAME = "QR Print Shop";
 
-    let soundOn = true;
-    let initialLoad = true;
-    let currentFilter = "new";
-    let allOrders = [];
+    const fileInput = document.getElementById("fileInput");
+    const pageInfo = document.getElementById("pageInfo");
+    const pageRangeBox = document.getElementById("pageRangeBox");
+    const pageRangeInput = document.getElementById("pageRangeInput");
+    const pageRangeHint = document.getElementById("pageRangeHint");
+    const copiesEl = document.getElementById("copies");
+    const colorEl = document.getElementById("colorMode");
+    const sidesEl = document.getElementById("sides");
+    const amountText = document.getElementById("amountText");
+    const calcBreakdown = document.getElementById("calcBreakdown");
+    const upiPayLink = document.getElementById("upiPayLink");
 
-    const soundToggle = document.getElementById("soundToggle");
-    const soundState = document.getElementById("soundState");
-    soundToggle.addEventListener("click", () => {
-      soundOn = !soundOn;
-      soundState.textContent = soundOn ? "On" : "Off";
-      soundToggle.className = soundOn
-        ? "flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold"
-        : "flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-xs font-semibold";
-    });
+    let totalPages = 1;
+    let isPdfFile = false;
 
-    function playBeep() {
-      if (!soundOn) return;
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        osc.type = "sine";
-        osc.frequency.value = 880;
-        osc.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.25);
-      } catch (e) {}
+    function parseSelectedPages(rawValue, maxPages) {
+      const trimmed = (rawValue || "").trim();
+      if (!trimmed) {
+        return {
+          pages: Array.from({ length: maxPages }, (_, i) => i + 1),
+          label: `1-${maxPages}`,
+          isAll: true
+        };
+      }
+
+      const selected = new Set();
+      const parts = trimmed.split(",").map(p => p.trim()).filter(Boolean);
+
+      for (const part of parts) {
+        if (part.includes("-")) {
+          const [startStr, endStr] = part.split("-").map(s => s.trim());
+          const start = Number(startStr);
+          const end = Number(endStr);
+          if (Number.isInteger(start) && Number.isInteger(end) && start >= 1 && end >= start) {
+            for (let p = start; p <= Math.min(end, maxPages); p++) {
+              selected.add(p);
+            }
+          }
+        } else {
+          const p = Number(part);
+          if (Number.isInteger(p) && p >= 1 && p <= maxPages) {
+            selected.add(p);
+          }
+        }
+      }
+
+      if (selected.size === 0) {
+        return {
+          pages: Array.from({ length: maxPages }, (_, i) => i + 1),
+          label: `1-${maxPages}`,
+          isAll: true
+        };
+      }
+
+      const sorted = Array.from(selected).sort((a, b) => a - b);
+      return {
+        pages: sorted,
+        label: trimmed,
+        isAll: sorted.length === maxPages
+      };
     }
 
-    function setFilter(filter) {
-      currentFilter = filter;
-      ["new", "done", "all"].forEach(f => {
-        const btn = document.getElementById(`tab-${f}`);
-        if (!btn) return;
-        btn.className = f === filter
-          ? "px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm"
-          : "px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900";
-      });
-      renderOrders();
+    function getRatePerPage() {
+      const isColor = colorEl.value === "Color";
+      const isDouble = sidesEl.value === "Double";
+      if (isColor) return isDouble ? 7.5 : 10;
+      return isDouble ? 1.5 : 2;
     }
 
-    function formatMoney(n) {
-      return Number(n || 0).toFixed(2);
+    function formatMoney(num) {
+      return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, "");
     }
 
-    function isSameDay(a, b) {
-      return a.getFullYear() === b.getFullYear() &&
-             a.getMonth() === b.getMonth() &&
-             a.getDate() === b.getDate();
+    function calcAmount() {
+      const copies = Math.max(1, Number(copiesEl.value) || 1);
+      const rate = getRatePerPage();
+      const selection = isPdfFile
+        ? parseSelectedPages(pageRangeInput.value, totalPages)
+        : { pages: [1], label: "1", isAll: true };
+
+      const pageCount = selection.pages.length;
+      const total = Number((pageCount * copies * rate).toFixed(2));
+      const formattedTotal = formatMoney(total);
+
+      if (isPdfFile) {
+        pageRangeHint.textContent = `Selected: ${pageCount} of ${totalPages} pages (${selection.label})`;
+      }
+
+      amountText.textContent = `₹${formattedTotal}`;
+      calcBreakdown.textContent = `${pageCount} page${pageCount > 1 ? "s" : ""} × ${copies} cop${copies > 1 ? "ies" : "y"} × ₹${rate}`;
+      upiPayLink.href = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${formattedTotal}&cu=INR`;
+      return { total, pageCount, selection };
     }
 
-    function renderOrders() {
-      const list = document.getElementById("ordersList");
-      const filtered = allOrders.filter(o => {
-        if (currentFilter === "new") return o.status === "new";
-        if (currentFilter === "done") return o.status === "done";
-        return true;
-      });
-
-      if (filtered.length === 0) {
-        list.innerHTML = `<p class="text-slate-400 text-sm text-center py-10">No orders in this section.</p>`;
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files[0];
+      if (!file) {
+        totalPages = 1;
+        isPdfFile = false;
+        pageRangeBox.classList.add("hidden");
+        pageInfo.classList.add("hidden");
+        calcAmount();
         return;
       }
 
-      list.innerHTML = "";
-      filtered.forEach(o => {
-        const time = o.createdAt
-          ? o.createdAt.toDate().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-          : "Just now";
-        const isPaid = o.paymentStatus === "paid";
-        const pageLabel = o.pageRange
-          ? `Pages: ${o.pageRange} (${o.pages || 1})`
-          : `${o.pages || 1} page(s)`;
+      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        isPdfFile = true;
+        pageInfo.textContent = "PDF pages count ho rahe hain...";
+        pageInfo.className = "text-xs font-medium text-blue-600 mt-1";
+        pageInfo.classList.remove("hidden");
 
-        const card = document.createElement("div");
-        card.className = "border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 hover:border-orange-200 hover:bg-orange-50/20 transition";
-        card.innerHTML = `
-          <div class="min-w-[220px]">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-bold text-slate-900">${o.name || "Customer"}</span>
-              <span class="text-xs text-slate-400">${time}</span>
-              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isPaid ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}">
-                ${isPaid ? "PAID" : "UNPAID"} • ₹${formatMoney(o.amount)}
-              </span>
-              ${o.status === "done" ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">DONE</span>` : ""}
-            </div>
-            <p class="text-sm text-slate-700 mt-1.5 font-medium">
-              📄 ${o.fileName || "Document"}
-            </p>
-            <div class="flex flex-wrap gap-1.5 mt-1.5 text-[11px] font-semibold">
-              <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md">${pageLabel}</span>
-              <span class="bg-purple-50 text-purple-700 px-2 py-0.5 rounded-md">${o.copies || 1} copy</span>
-              <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${o.color || "BW"}</span>
-              <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${o.sides || "Single"}</span>
-              ${o.phone ? `<span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">📞 ${o.phone}</span>` : ""}
-              ${o.utr ? `<span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">UTR: ${o.utr}</span>` : ""}
-            </div>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <a href="${o.fileUrl}" target="_blank"
-               class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm">
-              🖨️ Open &amp; Print
-            </a>
-            <button onclick="togglePaid('${o.id}', '${o.paymentStatus || "unpaid"}')"
-                    class="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold">
-              ${isPaid ? "Mark Unpaid" : "Mark Paid"}
-            </button>
-            ${o.status === "new"
-              ? `<button onclick="markDone('${o.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold">✅ Done</button>`
-              : `<button onclick="reopenOrder('${o.id}')" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-xl text-xs font-bold">↩ Reopen</button>`
-            }
-          </div>
-        `;
-        list.appendChild(card);
-      });
-    }
-
-    db.collection("printOrders")
-      .orderBy("createdAt", "desc")
-      .onSnapshot((snap) => {
-        if (!initialLoad && snap.docChanges().some(c => c.type === "added")) {
-          playBeep();
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          totalPages = pdf.numPages;
+          pageInfo.textContent = `✅ ${totalPages} pages detected`;
+          pageInfo.className = "text-xs font-medium text-emerald-600 mt-1";
+          pageRangeBox.classList.remove("hidden");
+          pageRangeInput.value = totalPages > 1 ? `1-${totalPages}` : "1";
+        } catch (err) {
+          totalPages = 1;
+          pageInfo.textContent = "⚠️ Page count nahi ho paya (1 page mana gaya)";
+          pageInfo.className = "text-xs font-medium text-amber-600 mt-1";
+          pageRangeBox.classList.add("hidden");
         }
-        initialLoad = false;
+      } else {
+        isPdfFile = false;
+        totalPages = 1;
+        pageRangeBox.classList.add("hidden");
+        pageRangeInput.value = "";
+        pageInfo.textContent = "📷 Image file (1 page)";
+        pageInfo.className = "text-xs font-medium text-slate-600 mt-1";
+        pageInfo.classList.remove("hidden");
+      }
+      calcAmount();
+    });
 
-        allOrders = [];
-        let newCount = 0;
-        let doneCount = 0;
-        let todayPaid = 0;
-        let yesterdayPaid = 0;
-        let monthPaid = 0;
-        let pendingAmt = 0;
+    pageRangeInput.addEventListener("input", calcAmount);
+    copiesEl.addEventListener("input", calcAmount);
+    colorEl.addEventListener("change", calcAmount);
+    sidesEl.addEventListener("change", calcAmount);
+    calcAmount();
 
-        const today = new Date();
-        const yesterday = new Date();
-        yesterday.setDate(today.getDate() - 1);
+    document.getElementById("copyUpiBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(SHOP_UPI_ID);
+      alert("UPI ID copied: " + SHOP_UPI_ID);
+    });
 
-        snap.forEach(doc => {
-          const d = doc.data();
-          const item = { id: doc.id, ...d };
-          allOrders.push(item);
+    const form = document.getElementById("orderForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const statusMsg = document.getElementById("statusMsg");
 
-          const amt = Number(d.amount || 0);
-          if (d.status === "new") newCount++;
-          if (d.status === "done") doneCount++;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = fileInput.files[0];
+      if (!file) return;
 
-          if (d.paymentStatus === "paid") {
-            if (d.createdAt) {
-              const dt = d.createdAt.toDate();
-              if (isSameDay(dt, today)) todayPaid += amt;
-              if (isSameDay(dt, yesterday)) yesterdayPaid += amt;
-              if (dt.getFullYear() === today.getFullYear() && dt.getMonth() === today.getMonth()) {
-                monthPaid += amt;
-              }
-            }
-          } else {
-            pendingAmt += amt;
-          }
+      const rate = getRatePerPage();
+      const { total: amount, pageCount, selection } = calcAmount();
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Uploading...";
+      statusMsg.className = "mt-4 text-center text-sm font-medium text-blue-600";
+      statusMsg.textContent = "File upload ho rahi hai, please wait...";
+      statusMsg.classList.remove("hidden");
+
+      try {
+        const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+        const resourceType = isPdf ? "raw" : "auto";
+
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`, {
+          method: "POST",
+          body: fd
+        });
+        const cloud = await res.json();
+        if (!cloud.secure_url) throw new Error(cloud.error?.message || "Cloudinary upload failed");
+
+        await db.collection("printOrders").add({
+          name: document.getElementById("customerName").value.trim(),
+          phone: document.getElementById("customerPhone").value.trim(),
+          fileName: file.name,
+          fileUrl: cloud.secure_url,
+          totalPages: totalPages,
+          pages: pageCount,
+          pageRange: selection.label,
+          copies: Number(copiesEl.value),
+          color: colorEl.value,
+          sides: sidesEl.value,
+          ratePerPage: rate,
+          amount: amount,
+          utr: document.getElementById("utrInput").value.trim(),
+          paymentStatus: "unpaid",
+          status: "new",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
 
-        document.getElementById("kpiNew").textContent = newCount;
-        document.getElementById("kpiNewSub").textContent = newCount === 0 ? "All caught up" : "Waiting to print";
-        document.getElementById("sidebarNewBadge").textContent = newCount;
-        document.getElementById("kpiDone").textContent = doneCount;
-        document.getElementById("queueSubtitle").textContent = `${newCount} new orders • ${doneCount} completed`;
-
-        document.getElementById("earnToday").textContent = `₹${formatMoney(todayPaid)}`;
-        document.getElementById("earnYesterday").textContent = `₹${formatMoney(yesterdayPaid)}`;
-        document.getElementById("earnMonth").textContent = `₹${formatMoney(monthPaid)}`;
-        document.getElementById("earnPending").textContent = `₹${formatMoney(pendingAmt)}`;
-
-        renderOrders();
-      });
-
-    async function togglePaid(id, current) {
-      await db.collection("printOrders").doc(id).update({
-        paymentStatus: current === "paid" ? "unpaid" : "paid"
-      });
-    }
-
-    async function markDone(id) {
-      await db.collection("printOrders").doc(id).update({ status: "done" });
-    }
-
-    async function reopenOrder(id) {
-      await db.collection("printOrders").doc(id).update({ status: "new" });
-    }
+        statusMsg.className = "mt-4 text-center text-sm font-medium text-emerald-700";
+        statusMsg.textContent = `✅ Order bhej diya gaya (${selection.label} = ${pageCount} pages, ₹${formatMoney(amount)}). Counter par apna naam batayein.`;
+        form.reset();
+        totalPages = 1;
+        isPdfFile = false;
+        pageRangeBox.classList.add("hidden");
+        pageInfo.classList.add("hidden");
+        calcAmount();
+      } catch (err) {
+        statusMsg.className = "mt-4 text-center text-sm font-medium text-red-600";
+        statusMsg.textContent = "❌ Error: " + err.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Upload & Send Print Order";
+      }
+    });
   </script>
 </body>
 </html>
