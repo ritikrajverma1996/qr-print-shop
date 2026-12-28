@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>QR Print Shop — Upload File</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase Compat SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- PDF.js for auto page count -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body class="bg-slate-100 py-6 px-4">
   <div class="bg-white w-full max-w-lg mx-auto rounded-2xl shadow-lg p-6">
@@ -38,6 +41,7 @@
         <label class="block text-sm font-medium text-slate-700">Select File (PDF, JPG, PNG) *</label>
         <input id="fileInput" type="file" accept=".pdf,image/*" required
                class="mt-1 w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100" />
+        <p id="pageInfo" class="text-xs font-medium text-blue-600 mt-1 hidden"></p>
       </div>
 
       <div class="grid grid-cols-3 gap-3">
@@ -49,8 +53,8 @@
         <div>
           <label class="block text-sm font-medium text-slate-700">Color</label>
           <select id="colorMode" class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm">
-            <option value="BW">B&amp;W (₹2/copy)</option>
-            <option value="Color">Color (₹10/copy)</option>
+            <option value="BW">B&amp;W (₹2/page)</option>
+            <option value="Color">Color (₹10/page)</option>
           </select>
         </div>
         <div>
@@ -64,7 +68,10 @@
 
       <div class="bg-orange-50 border border-orange-200 rounded-xl p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-medium text-slate-700">Estimated Amount:</span>
+          <div>
+            <span class="text-sm font-medium text-slate-700">Estimated Amount:</span>
+            <p id="calcBreakdown" class="text-xs text-slate-500">1 page × 1 copy × ₹2</p>
+          </div>
           <span id="amountText" class="text-xl font-bold text-orange-700">₹2</span>
         </div>
 
@@ -96,6 +103,9 @@
   </div>
 
   <script>
+    // Setup PDF.js worker
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
     const firebaseConfig = {
       apiKey: "AIzaSyCNKdBtmDhsGMwrXzfDCWaWRT8IvntnAQs",
       authDomain: "qr-print-shop-6072a.firebaseapp.com",
@@ -113,19 +123,60 @@
     const SHOP_UPI_ID = "8840439200@upi";
     const SHOP_NAME = "QR Print Shop";
 
+    const fileInput = document.getElementById("fileInput");
+    const pageInfo = document.getElementById("pageInfo");
     const copiesEl = document.getElementById("copies");
     const colorEl = document.getElementById("colorMode");
     const amountText = document.getElementById("amountText");
+    const calcBreakdown = document.getElementById("calcBreakdown");
     const upiPayLink = document.getElementById("upiPayLink");
+
+    let detectedPages = 1;
 
     function calcAmount() {
       const copies = Math.max(1, Number(copiesEl.value) || 1);
       const rate = colorEl.value === "Color" ? 10 : 2;
-      const total = copies * rate;
+      const total = detectedPages * copies * rate;
       amountText.textContent = `₹${total}`;
+      calcBreakdown.textContent = `${detectedPages} page${detectedPages > 1 ? 's' : ''} × ${copies} cop${copies > 1 ? 'ies' : 'y'} × ₹${rate}`;
       upiPayLink.href = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${total}&cu=INR`;
       return total;
     }
+
+    // Auto-detect PDF pages on file select
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files[0];
+      if (!file) {
+        detectedPages = 1;
+        pageInfo.classList.add("hidden");
+        calcAmount();
+        return;
+      }
+
+      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        pageInfo.textContent = "PDF pages count ho rahe hain...";
+        pageInfo.className = "text-xs font-medium text-blue-600 mt-1";
+        pageInfo.classList.remove("hidden");
+
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          detectedPages = pdf.numPages;
+          pageInfo.textContent = `✅ ${detectedPages} pages detected`;
+          pageInfo.className = "text-xs font-medium text-emerald-600 mt-1";
+        } catch (err) {
+          detectedPages = 1;
+          pageInfo.textContent = "⚠️ Page count nahi ho paya (1 page mana gaya)";
+          pageInfo.className = "text-xs font-medium text-amber-600 mt-1";
+        }
+      } else {
+        detectedPages = 1;
+        pageInfo.textContent = "📷 Image file (1 page)";
+        pageInfo.className = "text-xs font-medium text-slate-600 mt-1";
+        pageInfo.classList.remove("hidden");
+      }
+      calcAmount();
+    });
 
     copiesEl.addEventListener("input", calcAmount);
     colorEl.addEventListener("change", calcAmount);
@@ -142,7 +193,7 @@
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const file = document.getElementById("fileInput").files[0];
+      const file = fileInput.files[0];
       if (!file) return;
 
       const amount = calcAmount();
@@ -169,6 +220,7 @@
           phone: document.getElementById("customerPhone").value.trim(),
           fileName: file.name,
           fileUrl: cloud.secure_url,
+          pages: detectedPages,
           copies: Number(copiesEl.value),
           color: colorEl.value,
           sides: document.getElementById("sides").value,
@@ -180,8 +232,10 @@
         });
 
         statusMsg.className = "mt-4 text-center text-sm font-medium text-emerald-700";
-        statusMsg.textContent = `✅ Order bhej diya gaya (₹${amount}). Counter par apna naam batayein.`;
+        statusMsg.textContent = `✅ Order bhej diya gaya (${detectedPages} pages, ₹${amount}). Counter par apna naam batayein.`;
         form.reset();
+        detectedPages = 1;
+        pageInfo.classList.add("hidden");
         calcAmount();
       } catch (err) {
         statusMsg.className = "mt-4 text-center text-sm font-medium text-red-600";
