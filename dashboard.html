@@ -173,6 +173,9 @@
     const auth = firebase.auth();
     const db = firebase.firestore();
 
+    // Optional: apna backend/worker delete route ho to yahan URL daalein
+    const CLOUDINARY_DELETE_ENDPOINT = "";
+
     const nowInit = new Date();
     document.getElementById("currentDate").textContent = nowInit.toLocaleDateString("en-IN", {
       weekday: "short", day: "numeric", month: "short", year: "numeric"
@@ -287,6 +290,7 @@
                 ${isPaid ? "PAID" : "UNPAID"} • ₹${fmt(o.amount)}
               </span>
               <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">${counterVal}</span>
+              ${o.fileDeleted ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-500">Purged</span>` : ""}
             </div>
             <p class="text-sm text-slate-700 mt-1 font-medium">📄 ${o.fileName || "Document"}</p>
             <div class="flex flex-wrap gap-1.5 mt-1.5 text-[11px] font-semibold">
@@ -302,7 +306,14 @@
               <option value="Counter 1" ${counterVal === "Counter 1" ? "selected" : ""}>Counter 1</option>
               <option value="Counter 2" ${counterVal === "Counter 2" ? "selected" : ""}>Counter 2</option>
             </select>
-            <a href="${o.fileUrl}" target="_blank" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-xl text-xs font-bold">🖨️ Open &amp; Print</a>
+            ${o.fileUrl
+              ? `<a href="${o.fileUrl}" target="_blank" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-xl text-xs font-bold">🖨️ Open &amp; Print</a>`
+              : `<span class="px-3 py-2 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold">File Purged</span>`
+            }
+            ${!o.fileDeleted
+              ? `<button onclick="purgeOrderFile('${o.id}', '${o.cloudinaryPublicId || ""}', '${o.cloudinaryResourceType || "raw"}')" class="border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-3 py-2 rounded-xl text-xs font-bold">🗑️ Purge</button>`
+              : ""
+            }
             <button onclick="togglePaid('${o.id}', '${o.paymentStatus || "unpaid"}')" class="bg-slate-900 text-white px-3.5 py-2 rounded-xl text-xs font-bold">
               ${isPaid ? "Mark Unpaid" : "Mark Paid"}
             </button>
@@ -354,6 +365,27 @@
         document.getElementById("earnMonth").textContent = `₹${fmt(monthPaid)}`;
         document.getElementById("earnPending").textContent = `₹${fmt(pendingAmt)}`;
         renderOrders();
+      });
+    }
+
+    async function purgeOrderFile(id, publicId, resourceType) {
+      if (!confirm("Is order ki file aur customer data delete karein? Earnings record rahega.")) return;
+
+      if (CLOUDINARY_DELETE_ENDPOINT && publicId) {
+        const res = await fetch(CLOUDINARY_DELETE_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ publicId, resourceType: resourceType || "raw" })
+        });
+        if (!res.ok) throw new Error("Cloudinary delete failed");
+      }
+
+      await db.collection("printOrders").doc(id).update({
+        fileUrl: "",
+        fileName: "Deleted after print",
+        phone: "",
+        utr: "",
+        fileDeleted: true
       });
     }
 
