@@ -44,6 +44,13 @@
         <p id="pageInfo" class="text-xs font-medium text-blue-600 mt-1 hidden"></p>
       </div>
 
+      <div id="pageRangeBox" class="hidden">
+        <label class="block text-sm font-medium text-slate-700">Pages to Print (e.g. 1-2 or 1,3)</label>
+        <input id="pageRangeInput" type="text" placeholder="All pages"
+               class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm" />
+        <p id="pageRangeHint" class="text-xs text-slate-500 mt-1">Selected: 1 page</p>
+      </div>
+
       <div class="grid grid-cols-3 gap-3">
         <div>
           <label class="block text-sm font-medium text-slate-700">Copies</label>
@@ -124,6 +131,9 @@
 
     const fileInput = document.getElementById("fileInput");
     const pageInfo = document.getElementById("pageInfo");
+    const pageRangeBox = document.getElementById("pageRangeBox");
+    const pageRangeInput = document.getElementById("pageRangeInput");
+    const pageRangeHint = document.getElementById("pageRangeHint");
     const copiesEl = document.getElementById("copies");
     const colorEl = document.getElementById("colorMode");
     const sidesEl = document.getElementById("sides");
@@ -131,7 +141,55 @@
     const calcBreakdown = document.getElementById("calcBreakdown");
     const upiPayLink = document.getElementById("upiPayLink");
 
-    let detectedPages = 1;
+    let totalPages = 1;
+    let isPdfFile = false;
+
+    function parseSelectedPages(rawValue, maxPages) {
+      const trimmed = (rawValue || "").trim();
+      if (!trimmed) {
+        return {
+          pages: Array.from({ length: maxPages }, (_, i) => i + 1),
+          label: `1-${maxPages}`,
+          isAll: true
+        };
+      }
+
+      const selected = new Set();
+      const parts = trimmed.split(",").map(p => p.trim()).filter(Boolean);
+
+      for (const part of parts) {
+        if (part.includes("-")) {
+          const [startStr, endStr] = part.split("-").map(s => s.trim());
+          const start = Number(startStr);
+          const end = Number(endStr);
+          if (Number.isInteger(start) && Number.isInteger(end) && start >= 1 && end >= start) {
+            for (let p = start; p <= Math.min(end, maxPages); p++) {
+              selected.add(p);
+            }
+          }
+        } else {
+          const p = Number(part);
+          if (Number.isInteger(p) && p >= 1 && p <= maxPages) {
+            selected.add(p);
+          }
+        }
+      }
+
+      if (selected.size === 0) {
+        return {
+          pages: Array.from({ length: maxPages }, (_, i) => i + 1),
+          label: `1-${maxPages}`,
+          isAll: true
+        };
+      }
+
+      const sorted = Array.from(selected).sort((a, b) => a - b);
+      return {
+        pages: sorted,
+        label: trimmed,
+        isAll: sorted.length === maxPages
+      };
+    }
 
     function getRatePerPage() {
       const isColor = colorEl.value === "Color";
@@ -147,24 +205,37 @@
     function calcAmount() {
       const copies = Math.max(1, Number(copiesEl.value) || 1);
       const rate = getRatePerPage();
-      const total = Number((detectedPages * copies * rate).toFixed(2));
+      const selection = isPdfFile
+        ? parseSelectedPages(pageRangeInput.value, totalPages)
+        : { pages: [1], label: "1", isAll: true };
+
+      const pageCount = selection.pages.length;
+      const total = Number((pageCount * copies * rate).toFixed(2));
       const formattedTotal = formatMoney(total);
+
+      if (isPdfFile) {
+        pageRangeHint.textContent = `Selected: ${pageCount} of ${totalPages} pages (${selection.label})`;
+      }
+
       amountText.textContent = `₹${formattedTotal}`;
-      calcBreakdown.textContent = `${detectedPages} page${detectedPages > 1 ? "s" : ""} × ${copies} cop${copies > 1 ? "ies" : "y"} × ₹${rate}`;
+      calcBreakdown.textContent = `${pageCount} page${pageCount > 1 ? "s" : ""} × ${copies} cop${copies > 1 ? "ies" : "y"} × ₹${rate}`;
       upiPayLink.href = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${formattedTotal}&cu=INR`;
-      return total;
+      return { total, pageCount, selection };
     }
 
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files[0];
       if (!file) {
-        detectedPages = 1;
+        totalPages = 1;
+        isPdfFile = false;
+        pageRangeBox.classList.add("hidden");
         pageInfo.classList.add("hidden");
         calcAmount();
         return;
       }
 
       if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        isPdfFile = true;
         pageInfo.textContent = "PDF pages count ho rahe hain...";
         pageInfo.className = "text-xs font-medium text-blue-600 mt-1";
         pageInfo.classList.remove("hidden");
@@ -172,16 +243,22 @@
         try {
           const arrayBuffer = await file.arrayBuffer();
           const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-          detectedPages = pdf.numPages;
-          pageInfo.textContent = `✅ ${detectedPages} pages detected`;
+          totalPages = pdf.numPages;
+          pageInfo.textContent = `✅ ${totalPages} pages detected`;
           pageInfo.className = "text-xs font-medium text-emerald-600 mt-1";
+          pageRangeBox.classList.remove("hidden");
+          pageRangeInput.value = totalPages > 1 ? `1-${totalPages}` : "1";
         } catch (err) {
-          detectedPages = 1;
+          totalPages = 1;
           pageInfo.textContent = "⚠️ Page count nahi ho paya (1 page mana gaya)";
           pageInfo.className = "text-xs font-medium text-amber-600 mt-1";
+          pageRangeBox.classList.add("hidden");
         }
       } else {
-        detectedPages = 1;
+        isPdfFile = false;
+        totalPages = 1;
+        pageRangeBox.classList.add("hidden");
+        pageRangeInput.value = "";
         pageInfo.textContent = "📷 Image file (1 page)";
         pageInfo.className = "text-xs font-medium text-slate-600 mt-1";
         pageInfo.classList.remove("hidden");
@@ -189,6 +266,7 @@
       calcAmount();
     });
 
+    pageRangeInput.addEventListener("input", calcAmount);
     copiesEl.addEventListener("input", calcAmount);
     colorEl.addEventListener("change", calcAmount);
     sidesEl.addEventListener("change", calcAmount);
@@ -209,7 +287,7 @@
       if (!file) return;
 
       const rate = getRatePerPage();
-      const amount = calcAmount();
+      const { total: amount, pageCount, selection } = calcAmount();
       submitBtn.disabled = true;
       submitBtn.textContent = "Uploading...";
       statusMsg.className = "mt-4 text-center text-sm font-medium text-blue-600";
@@ -233,7 +311,9 @@
           phone: document.getElementById("customerPhone").value.trim(),
           fileName: file.name,
           fileUrl: cloud.secure_url,
-          pages: detectedPages,
+          totalPages: totalPages,
+          pages: pageCount,
+          pageRange: selection.label,
           copies: Number(copiesEl.value),
           color: colorEl.value,
           sides: sidesEl.value,
@@ -246,9 +326,11 @@
         });
 
         statusMsg.className = "mt-4 text-center text-sm font-medium text-emerald-700";
-        statusMsg.textContent = `✅ Order bhej diya gaya (${detectedPages} pages, ₹${formatMoney(amount)}). Counter par apna naam batayein.`;
+        statusMsg.textContent = `✅ Order bhej diya gaya (${selection.label} = ${pageCount} pages, ₹${formatMoney(amount)}). Counter par apna naam batayein.`;
         form.reset();
-        detectedPages = 1;
+        totalPages = 1;
+        isPdfFile = false;
+        pageRangeBox.classList.add("hidden");
         pageInfo.classList.add("hidden");
         calcAmount();
       } catch (err) {
