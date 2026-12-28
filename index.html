@@ -54,7 +54,7 @@
           <label class="block text-sm font-medium text-slate-700">Color</label>
           <select id="colorMode" class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm">
             <option value="BW">B&amp;W (₹2 / ₹1.5)</option>
-            <option value="Color">Color (₹10 / ₹15)</option>
+            <option value="Color">Color (₹10 / ₹7.5)</option>
           </select>
         </div>
         <div>
@@ -103,7 +103,6 @@
   </div>
 
   <script>
-    // Setup PDF.js worker
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
     const firebaseConfig = {
@@ -134,27 +133,25 @@
 
     let detectedPages = 1;
 
-    function getRate(color, sides) {
-      const isDouble = sides === "Double";
-      if (color === "Color") return isDouble ? 15 : 10;
+    function getRatePerPage() {
+      const isColor = colorEl.value === "Color";
+      const isDouble = sidesEl.value === "Double";
+      if (isColor) return isDouble ? 7.5 : 10;
       return isDouble ? 1.5 : 2;
     }
 
     function formatMoney(num) {
-      const rounded = Math.round(num * 100) / 100;
-      return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/\.?0+$/, "");
+      return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, "");
     }
 
     function calcAmount() {
       const copies = Math.max(1, Number(copiesEl.value) || 1);
-      const rate = getRate(colorEl.value, sidesEl.value);
-      const total = Math.round(detectedPages * copies * rate * 100) / 100;
-      const totalDisplay = formatMoney(total);
-      const rateDisplay = formatMoney(rate);
-
-      amountText.textContent = `₹${totalDisplay}`;
-      calcBreakdown.textContent = `${detectedPages} page${detectedPages > 1 ? 's' : ''} × ${copies} cop${copies > 1 ? 'ies' : 'y'} × ₹${rateDisplay}`;
-      upiPayLink.href = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${totalDisplay}&cu=INR`;
+      const rate = getRatePerPage();
+      const total = Number((detectedPages * copies * rate).toFixed(2));
+      const formattedTotal = formatMoney(total);
+      amountText.textContent = `₹${formattedTotal}`;
+      calcBreakdown.textContent = `${detectedPages} page${detectedPages > 1 ? "s" : ""} × ${copies} cop${copies > 1 ? "ies" : "y"} × ₹${rate}`;
+      upiPayLink.href = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${formattedTotal}&cu=INR`;
       return total;
     }
 
@@ -211,6 +208,7 @@
       const file = fileInput.files[0];
       if (!file) return;
 
+      const rate = getRatePerPage();
       const amount = calcAmount();
       submitBtn.disabled = true;
       submitBtn.textContent = "Uploading...";
@@ -239,6 +237,7 @@
           copies: Number(copiesEl.value),
           color: colorEl.value,
           sides: sidesEl.value,
+          ratePerPage: rate,
           amount: amount,
           utr: document.getElementById("utrInput").value.trim(),
           paymentStatus: "unpaid",
