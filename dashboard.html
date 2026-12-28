@@ -173,8 +173,7 @@
     const auth = firebase.auth();
     const db = firebase.firestore();
 
-    // Optional: apna backend/worker delete route ho to yahan URL daalein
-    const CLOUDINARY_DELETE_ENDPOINT = "";
+    const CLOUDINARY_DELETE_ENDPOINT = "https://shrill-firefly-2488.ritikrajverma1996.workers.dev";
 
     const nowInit = new Date();
     document.getElementById("currentDate").textContent = nowInit.toLocaleDateString("en-IN", {
@@ -371,22 +370,29 @@
     async function purgeOrderFile(id, publicId, resourceType) {
       if (!confirm("Is order ki file aur customer data delete karein? Earnings record rahega.")) return;
 
-      if (CLOUDINARY_DELETE_ENDPOINT && publicId) {
-        const res = await fetch(CLOUDINARY_DELETE_ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ publicId, resourceType: resourceType || "raw" })
-        });
-        if (!res.ok) throw new Error("Cloudinary delete failed");
-      }
+      try {
+        if (CLOUDINARY_DELETE_ENDPOINT && publicId) {
+          const res = await fetch(CLOUDINARY_DELETE_ENDPOINT, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ publicId, resourceType: resourceType || "raw" })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || data.error) {
+            throw new Error(data.error || "Cloudinary delete failed");
+          }
+        }
 
-      await db.collection("printOrders").doc(id).update({
-        fileUrl: "",
-        fileName: "Deleted after print",
-        phone: "",
-        utr: "",
-        fileDeleted: true
-      });
+        await db.collection("printOrders").doc(id).update({
+          fileUrl: "",
+          fileName: "Deleted after print",
+          phone: "",
+          utr: "",
+          fileDeleted: true
+        });
+      } catch (err) {
+        alert("Purge error: " + err.message);
+      }
     }
 
     async function assignCounter(id, counter) {
