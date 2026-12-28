@@ -108,8 +108,8 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
 
-    const CLOUDINARY_CLOUD_NAME = "YOUR_CLOUD_NAME";
-    const CLOUDINARY_UPLOAD_PRESET = "YOUR_UNSIGNED_PRESET";
+    const CLOUDINARY_CLOUD_NAME = "hvbew0g8";
+    const CLOUDINARY_UPLOAD_PRESET = "qr_print_shop";
     const SHOP_UPI_ID = "8840439200@upi";
     const SHOP_NAME = "QR Print Shop";
 
@@ -156,14 +156,13 @@
         const fd = new FormData();
         fd.append("file", file);
         fd.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-        fd.append("folder", "qr_print_orders");
 
         const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`, {
           method: "POST",
           body: fd
         });
         const cloud = await res.json();
-        if (!cloud.secure_url) throw new Error("Cloudinary upload failed");
+        if (!cloud.secure_url) throw new Error(cloud.error?.message || "Cloudinary upload failed");
 
         await db.collection("printOrders").add({
           name: document.getElementById("customerName").value.trim(),
