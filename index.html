@@ -36,8 +36,10 @@
       </div>
 
       <div>
-        <label class="block text-sm font-medium text-slate-700">Select File (PDF, JPG, PNG) *</label>
-        <input id="fileInput" type="file" accept=".pdf,image/*" required
+        <label class="block text-sm font-medium text-slate-700">Select File (PDF, JPG, PNG, DOC, DOCX, XLS, XLSX, CSV, TXT) *</label>
+        <input id="fileInput" type="file"
+               accept=".pdf,image/*,.doc,.docx,.xls,.xlsx,.csv,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
+               required
                class="mt-1 w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100" />
         <p id="pageInfo" class="text-xs font-medium text-blue-600 mt-1 hidden"></p>
       </div>
@@ -127,6 +129,10 @@
     const SHOP_UPI_ID = "8840439200@upi";
     const SHOP_NAME = "QR Print Shop";
 
+    const IMAGE_EXTS = ["jpg", "jpeg", "png", "webp", "gif", "bmp"];
+    const DOC_EXTS = ["doc", "docx", "xls", "xlsx", "csv", "txt"];
+    const ALLOWED_EXTS = ["pdf", ...IMAGE_EXTS, ...DOC_EXTS];
+
     const fileInput = document.getElementById("fileInput");
     const pageInfo = document.getElementById("pageInfo");
     const pageRangeBox = document.getElementById("pageRangeBox");
@@ -141,6 +147,30 @@
 
     let totalPages = 1;
     let isPdfFile = false;
+
+    function getFileExt(file) {
+      return (file.name.split(".").pop() || "").toLowerCase();
+    }
+
+    function getUploadResourceType(file) {
+      const ext = getFileExt(file);
+      if (IMAGE_EXTS.includes(ext) || file.type.startsWith("image/")) {
+        return "image";
+      }
+      return "raw";
+    }
+
+    function buildDownloadUrl(secureUrl, publicId, resourceType, fileName) {
+      if (!secureUrl) return "";
+      const safeName = encodeURIComponent(fileName || "document");
+      if (resourceType === "image" && secureUrl.includes("/upload/")) {
+        return secureUrl.replace("/upload/", `/upload/fl_attachment:${safeName}/`);
+      }
+      if (secureUrl.includes("?")) {
+        return `${secureUrl}&fl_attachment=true`;
+      }
+      return `${secureUrl}?fl_attachment=true`;
+    }
 
     function parseSelectedPages(rawValue, maxPages) {
       const trimmed = (rawValue || "").trim();
@@ -232,7 +262,20 @@
         return;
       }
 
-      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+      const ext = getFileExt(file);
+      if (!ALLOWED_EXTS.includes(ext) && !file.type.startsWith("image/")) {
+        fileInput.value = "";
+        totalPages = 1;
+        isPdfFile = false;
+        pageRangeBox.classList.add("hidden");
+        pageInfo.textContent = "❌ Supported formats: PDF, JPG, PNG, DOC, DOCX, XLS, XLSX, CSV, TXT";
+        pageInfo.className = "text-xs font-medium text-red-600 mt-1";
+        pageInfo.classList.remove("hidden");
+        calcAmount();
+        return;
+      }
+
+      if (file.type === "application/pdf" || ext === "pdf") {
         isPdfFile = true;
         pageInfo.textContent = "PDF pages count ho rahe hain...";
         pageInfo.className = "text-xs font-medium text-blue-600 mt-1";
@@ -252,6 +295,14 @@
           pageInfo.className = "text-xs font-medium text-amber-600 mt-1";
           pageRangeBox.classList.add("hidden");
         }
+      } else if (DOC_EXTS.includes(ext)) {
+        isPdfFile = false;
+        totalPages = 1;
+        pageRangeBox.classList.add("hidden");
+        pageRangeInput.value = "";
+        pageInfo.textContent = `📄 ${ext.toUpperCase()} document (download karke Excel/Word me kholein; 1 page estimate)`;
+        pageInfo.className = "text-xs font-medium text-indigo-600 mt-1";
+        pageInfo.classList.remove("hidden");
       } else {
         isPdfFile = false;
         totalPages = 1;
@@ -284,6 +335,14 @@
       const file = fileInput.files[0];
       if (!file) return;
 
+      const ext = getFileExt(file);
+      if (!ALLOWED_EXTS.includes(ext) && !file.type.startsWith("image/")) {
+        statusMsg.className = "mt-4 text-center text-sm font-medium text-red-600";
+        statusMsg.textContent = "❌ Unsupported file format.";
+        statusMsg.classList.remove("hidden");
+        return;
+      }
+
       const rate = getRatePerPage();
       const { total: amount, pageCount, selection } = calcAmount();
       submitBtn.disabled = true;
@@ -293,8 +352,7 @@
       statusMsg.classList.remove("hidden");
 
       try {
-        const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-        const resourceType = isPdf ? "raw" : "auto";
+        const resourceType = getUploadResourceType(file);
 
         const fd = new FormData();
         fd.append("file", file);
@@ -307,13 +365,18 @@
         const cloud = await res.json();
         if (!cloud.secure_url) throw new Error(cloud.error?.message || "Cloudinary upload failed");
 
+        const savedResourceType = cloud.resource_type || resourceType;
+        const downloadUrl = buildDownloadUrl(cloud.secure_url, cloud.public_id, savedResourceType, file.name);
+
         await db.collection("printOrders").add({
           name: document.getElementById("customerName").value.trim(),
           phone: document.getElementById("customerPhone").value.trim(),
           fileName: file.name,
+          fileExt: ext,
           fileUrl: cloud.secure_url,
+          downloadUrl: downloadUrl,
           cloudinaryPublicId: cloud.public_id || "",
-          cloudinaryResourceType: cloud.resource_type || resourceType,
+          cloudinaryResourceType: savedResourceType,
           totalPages: totalPages,
           pages: pageCount,
           pageRange: selection.label,
