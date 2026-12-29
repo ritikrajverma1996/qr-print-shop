@@ -259,6 +259,27 @@
     const fmt = n => Number(n || 0).toFixed(2);
     const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
+    function extractCloudinaryMeta(url) {
+      if (!url) return { publicId: "", resourceType: "raw" };
+      try {
+        const parsed = new URL(url);
+        const parts = parsed.pathname.split("/").filter(Boolean);
+        const uploadIdx = parts.indexOf("upload");
+        if (uploadIdx === -1) return { publicId: "", resourceType: "raw" };
+
+        const resourceType = parts[uploadIdx - 1] || "image";
+        let afterUpload = parts.slice(uploadIdx + 1);
+        if (afterUpload[0] && /^v\d+$/.test(afterUpload[0])) {
+          afterUpload = afterUpload.slice(1);
+        }
+        const joined = decodeURIComponent(afterUpload.join("/"));
+        const publicId = resourceType === "raw" ? joined : joined.replace(/\.[^/.]+$/, "");
+        return { publicId, resourceType };
+      } catch {
+        return { publicId: "", resourceType: "raw" };
+      }
+    }
+
     function renderOrders() {
       const counter = document.getElementById("counterFilter").value;
       const list = document.getElementById("ordersList");
@@ -278,6 +299,9 @@
         const isPaid = o.paymentStatus === "paid";
         const counterVal = o.assignedCounter || "Counter 1";
         const pageLabel = o.pageRange ? `Pages: ${o.pageRange} (${o.pages || 1})` : `${o.pages || 1} page(s)`;
+        const meta = extractCloudinaryMeta(o.fileUrl);
+        const publicId = o.cloudinaryPublicId || meta.publicId || "";
+        const resourceType = o.cloudinaryResourceType || meta.resourceType || "raw";
 
         const card = document.createElement("div");
         card.className = "border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4";
@@ -310,7 +334,7 @@
               : `<span class="px-3 py-2 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold">File Purged</span>`
             }
             ${!o.fileDeleted
-              ? `<button onclick="purgeOrderFile('${o.id}', '${o.cloudinaryPublicId || ""}', '${o.cloudinaryResourceType || "raw"}')" class="border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-3 py-2 rounded-xl text-xs font-bold">🗑️ Purge</button>`
+              ? `<button onclick="purgeOrderFile('${o.id}', '${encodeURIComponent(publicId)}', '${resourceType}')" class="border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-3 py-2 rounded-xl text-xs font-bold">🗑️ Purge</button>`
               : ""
             }
             <button onclick="togglePaid('${o.id}', '${o.paymentStatus || "unpaid"}')" class="bg-slate-900 text-white px-3.5 py-2 rounded-xl text-xs font-bold">
@@ -367,8 +391,10 @@
       });
     }
 
-    async function purgeOrderFile(id, publicId, resourceType) {
+    async function purgeOrderFile(id, encodedPublicId, resourceType) {
       if (!confirm("Is order ki file aur customer data delete karein? Earnings record rahega.")) return;
+
+      const publicId = decodeURIComponent(encodedPublicId || "");
 
       try {
         if (CLOUDINARY_DELETE_ENDPOINT && publicId) {
@@ -377,9 +403,15 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ publicId, resourceType: resourceType || "raw" })
           });
-          const data = await res.json().catch(() => ({}));
+          const rawText = await res.text();
+          let data = {};
+          try {
+            data = JSON.parse(rawText);
+          } catch {
+            data = { error: rawText || `HTTP ${res.status}` };
+          }
           if (!res.ok || data.error) {
-            throw new Error(data.error || "Cloudinary delete failed");
+            throw new Error(data.error || `HTTP ${res.status}`);
           }
         }
 
@@ -391,7 +423,9 @@
           fileDeleted: true
         });
       } catch (err) {
-        alert("Purge error: " + err.message);
+        const msg = err instanceof Error ? err.message : JSON.stringify(err);
+        console.error("Purge failed:", err);
+        alert("Purge error: " + msg);
       }
     }
 
